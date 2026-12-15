@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Bolão dos playoffs da liga Red Fritz: escolha quem passa em cada rodada até o campeão.">
+<title>Red Fritz - 10 anos: bolão dos playoffs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ultra&family=Chivo:wght@400;500;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="#">Red Fritz - 10 anos</a>
+  </div>
+</header>
+
+<main class="container">
+  <section class="head">
+    <div>
+      <h1>Quem leva o troféu?</h1>
+      <p class="lead">Escolha o vencedor de cada confronto até a final.</p>
+    </div>
+    <div class="tally"><div class="figure" id="count">0/7</div><p>palpites feitos</p></div>
+  </section>
+
+  <div class="bracket" id="bracket">
+    <section class="round"><h2>Rodada 1</h2><p class="when">Semana 15 da NFL</p><ol id="r1"></ol></section>
+    <section class="round"><h2>Semifinal</h2><p class="when">Semana 16 da NFL</p><ol id="r2"></ol></section>
+    <section class="round"><h2>Final</h2><p class="when">Semana 17 da NFL</p><ol id="r3"></ol></section>
+    <section class="champ" aria-live="polite">
+      <h2>Campeão</h2><p class="when">Fim da semana 17</p>
+      <div class="trophy">
+        <span class="label">Seu campeão</span>
+        <span class="who-won pending" id="champ">A definir</span>
+      </div>
+      <div class="champ-extra">
+      <div class="tiebreak">
+        <label for="tb">Desempate: pontos somados na final</label>
+        <input id="tb" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Ex.: 245.6">
+        <small>Quem chegar mais perto leva o desempate.</small>
+      </div>
+      <div class="actions">
+        <button class="btn" id="save" disabled>Salvar palpites</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      </div>
+    </section>
+  </div>
+
+  <noscript>
+    <p>Rodada 1: #8 Bagre fc x #1 Lubi Small Piroca, #5 PIRAQUARA Prisoners x #4 Sabugosos, #6 Boitorresmo x #3 Fronteira Little Tigers, #7 Red fritas x #2 Jacacity Pioneers. Ative o JavaScript para palpitar.</p>
+  </noscript>
+</main>
+
+<footer><div class="container">Liga Red Fritz, playoffs 2026. Nada fica salvo: seus palpites vão para o grupo.</div></footer>
+
+<script>
+const T = {
+  1: { n: "Lubi Small Piroca", r: "11-3-0, 1º Salame" },
+  2: { n: "Jacacity Pioneers", r: "11-3-0, 1º Polenta" },
+  3: { n: "Fronteira Little Tigers", r: "10-4-0, 1º Cuca" },
+  4: { n: "Sabugosos", r: "8-6-0, 1º Torteia" },
+  5: { n: "PIRAQUARA Prisoners", r: "8-6-0, 2º Salame" },
+  6: { n: "Boitorresmo", r: "8-6-0, 3º Salame" },
+  7: { n: "Red fritas", r: "7-7-0, 2º Torteia" },
+  8: { n: "Bagre fc", r: "7-7-0, 2º Cuca" },
+};
+const R1 = { m1: [8, 1], m2: [5, 4], m3: [6, 3], m4: [7, 2] };
+const picks = {};
+const $ = (id) => document.getElementById(id);
+
+const sides = (id) => R1[id] || { s1: [picks.m1, picks.m2], s2: [picks.m3, picks.m4], f: [picks.s1, picks.s2] }[id];
+
+function teamBtn(match, seed) {
+  if (!seed) return `<div class="slot-empty">Vencedor a definir</div>`;
+  const t = T[seed], on = picks[match] === seed, out = picks[match] && !on;
+  return `<button class="team${out ? " out" : ""}" aria-pressed="${on}" data-m="${match}" data-s="${seed}">
+    <span class="seed">#${seed}</span><img class="crest" src="avatars/${seed}.png" width="40" height="40" alt="">
+    <span><span class="name">${t.n}</span><span class="rec">${t.r}</span></span></button>`;
+}
+const matchHtml = (id) => `<div class="match">${sides(id).map((s) => teamBtn(id, s)).join("")}</div>`;
+
+function render() {
+  const pair = (a, b) => `<li class="pair">${matchHtml(a)}${matchHtml(b)}</li>`;
+  $("r1").innerHTML = pair("m1", "m2") + pair("m3", "m4");
+  $("r2").innerHTML = pair("s1", "s2");
+  $("r3").innerHTML = `<li class="solo">${matchHtml("f")}</li>`;
+  const n = Object.values(picks).filter(Boolean).length;
+  $("count").textContent = `${n}/7`;
+  $("champ").textContent = picks.f ? T[picks.f].n : "A definir";
+  $("champ").classList.toggle("pending", !picks.f);
+  $("save").disabled = n < 7;
+}
+
+// a changed pick wipes any later pick that no longer has that team on the board
+function pick(match, seed) {
+  picks[match] = seed;
+  for (const m of ["s1", "s2", "f"]) if (picks[m] && !sides(m).includes(picks[m])) delete picks[m];
+  $("status").textContent = "";
+  render();
+}
+
+$("bracket").addEventListener("click", (e) => {
+  const b = e.target.closest(".team");
+  if (b) pick(b.dataset.m, +b.dataset.s);
+});
+// renders the page (minus the button and footer) to a PNG the browser downloads
+$("save").addEventListener("click", async () => {
+  const btn = $("save");
+  btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+  try {
+    const { toPng } = await import("https://esm.sh/html-to-image@1.11.11");
+    const url = await toPng(document.body, {
+      pixelRatio: 2,
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      filter: (n) => !(n.classList?.contains("actions") || n.tagName === "FOOTER" || n.tagName === "NOSCRIPT"),
+    });
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "red-fritz-palpites.png";
+    a.click();
+    $("status").textContent = "Imagem salva.";
+  } catch (err) {
+    console.error(err);
+    $("status").textContent = "Não deu para gerar a imagem. Tenta de novo.";
+  } finally {
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+  }
+});
+render();
+</script>
+</body>
+</html>
