@@ -55,7 +55,7 @@
   </noscript>
 </main>
 
-<footer><div class="container">Liga Red Fritz, playoffs 2026. Nada fica salvo: seus palpites vão para o grupo.</div></footer>
+<footer><div class="container">Liga Red Fritz, playoffs 2026. Seus palpites ficam salvos só neste navegador.</div></footer>
 
 <script>
 const T = {
@@ -100,13 +100,16 @@ function render() {
 
 // a changed pick wipes any later pick that no longer has that team on the board
 function pick(match, seed) {
-  picks[match] = seed;
+  if (picks[match] === seed) delete picks[match];
+  else picks[match] = seed;
   for (const m of ["s1", "s2", "f"]) if (picks[m] && !sides(m).includes(picks[m])) delete picks[m];
   localStorage.setItem("picks", JSON.stringify(picks));
   $("status").textContent = "";
   render();
 }
 
+$("tb").value = localStorage.getItem("tb") || "";
+$("tb").addEventListener("input", (e) => localStorage.setItem("tb", e.target.value));
 $("bracket").addEventListener("click", (e) => {
   const b = e.target.closest(".team");
   if (b) pick(b.dataset.m, +b.dataset.s);
