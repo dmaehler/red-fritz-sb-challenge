@@ -70,6 +70,9 @@ const T = {
 };
 const R1 = { m1: [8, 1], m2: [5, 4], m3: [6, 3], m4: [7, 2] };
 const picks = {};
+try {
+  for (const [m, seed] of Object.entries(JSON.parse(localStorage.getItem("picks")) || {})) if (T[seed]) picks[m] = seed;
+} catch {}
 const $ = (id) => document.getElementById(id);
 
 const sides = (id) => R1[id] || { s1: [picks.m1, picks.m2], s2: [picks.m3, picks.m4], f: [picks.s1, picks.s2] }[id];
@@ -99,6 +102,7 @@ function render() {
 function pick(match, seed) {
   picks[match] = seed;
   for (const m of ["s1", "s2", "f"]) if (picks[m] && !sides(m).includes(picks[m])) delete picks[m];
+  localStorage.setItem("picks", JSON.stringify(picks));
   $("status").textContent = "";
   render();
 }
