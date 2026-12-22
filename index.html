@@ -23,7 +23,7 @@
       <h1>Quem leva o troféu?</h1>
       <p class="lead">Escolha o vencedor de cada confronto até a final.</p>
     </div>
-    <div class="tally"><div class="figure" id="count">0/7</div><p>palpites feitos</p></div>
+    <div class="tally"><div><div class="figure" id="pts">0</div><p>pontos</p></div><div><div class="figure" id="count">0/7</div><p>palpites feitos</p></div></div>
   </section>
 
   <div class="bracket" id="bracket">
@@ -69,18 +69,22 @@ const T = {
   8: { n: "Bagre fc", r: "7-7-0, 2º Cuca" },
 };
 const R1 = { m1: [8, 1], m2: [5, 4], m3: [6, 3], m4: [7, 2] };
+// real winners; a match listed here is locked and scores 1 point for a right pick
+const RESULTS = { m1: 1, m2: 5, m3: 6, m4: 7 };
 const picks = {};
 try {
   for (const [m, seed] of Object.entries(JSON.parse(localStorage.getItem("picks")) || {})) if (T[seed]) picks[m] = seed;
 } catch {}
 const $ = (id) => document.getElementById(id);
 
-const sides = (id) => R1[id] || { s1: [picks.m1, picks.m2], s2: [picks.m3, picks.m4], f: [picks.s1, picks.s2] }[id];
+const won = (m) => RESULTS[m] ?? picks[m];
+const sides = (id) => R1[id] || { s1: [won("m1"), won("m2")], s2: [won("m3"), won("m4")], f: [won("s1"), won("s2")] }[id];
 
 function teamBtn(match, seed) {
   if (!seed) return `<div class="slot-empty">Vencedor a definir</div>`;
-  const t = T[seed], on = picks[match] === seed, out = picks[match] && !on;
-  return `<button class="team${out ? " out" : ""}" aria-pressed="${on}" data-m="${match}" data-s="${seed}">
+  const t = T[seed], on = picks[match] === seed, res = RESULTS[match];
+  const cls = res ? (on ? (seed === res ? "hit" : "miss") : seed !== res ? "out" : "") : picks[match] && !on ? "out" : "";
+  return `<button class="team ${cls}" aria-pressed="${on}" data-m="${match}" data-s="${seed}"${res ? " disabled" : ""}>
     <span class="seed">#${seed}</span><img class="crest" src="avatars/${seed}.png" width="40" height="40" alt="">
     <span><span class="name">${t.n}</span><span class="rec">${t.r}</span></span></button>`;
 }
@@ -95,17 +99,22 @@ function render() {
   $("count").textContent = `${n}/7`;
   $("champ").textContent = picks.f ? T[picks.f].n : "A definir";
   $("champ").classList.toggle("pending", !picks.f);
-  $("save").disabled = n < 7;
+  $("pts").textContent = Object.keys(RESULTS).filter((m) => picks[m] === RESULTS[m]).length;
+  $("save").disabled = !["m1", "m2", "m3", "m4", "s1", "s2", "f"].every((m) => RESULTS[m] || picks[m]);
 }
 
 // a changed pick wipes any later pick that no longer has that team on the board
 function pick(match, seed) {
+  if (RESULTS[match]) return;
   if (picks[match] === seed) delete picks[match];
   else picks[match] = seed;
-  for (const m of ["s1", "s2", "f"]) if (picks[m] && !sides(m).includes(picks[m])) delete picks[m];
-  localStorage.setItem("picks", JSON.stringify(picks));
+  prune();
   $("status").textContent = "";
   render();
+}
+function prune() {
+  for (const m of ["s1", "s2", "f"]) if (picks[m] && !sides(m).includes(picks[m])) delete picks[m];
+  localStorage.setItem("picks", JSON.stringify(picks));
 }
 
 $("tb").value = localStorage.getItem("tb") || "";
@@ -139,6 +148,7 @@ $("save").addEventListener("click", async () => {
     btn.removeAttribute("aria-busy");
   }
 });
+prune();
 render();
 </script>
 </body>
